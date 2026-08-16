@@ -1,175 +1,161 @@
 # pavlos — Design Document
 
-**AI Agent Harness Research Lab**
+**An AI agent harness**
 
 | | |
 |---|---|
 | **Owner** | George Pilitsoglou |
 | **Repository** | `neotherapper/pavlos` (public) |
-| **Document Version** | 1.0 — August 2026 |
-| **Status** | Active |
+| **Document Version** | 2.0 — August 2026 |
+| **Status** | Design. No implementation. |
+
+> **Version 1.0 described a research lab.** That work now lives in
+> [zygos](https://github.com/neotherapper/zygos), which owns the harness specifications, the record
+> format, and the provenance discipline. pavlos is the thing the research was for.
 
 ---
 
-## 1. Overview
+## 1. What pavlos is
 
-pavlos is a research lab for **AI agent harnesses** — the runtime layer that turns a model into an
-agent, together with the layers that layer depends on and the alternatives that replace it. It
-produces structured, sourced research records rather than code, and is maintained primarily by AI
-agents working under the rules in this document.
+A runtime that turns a model into an agent, built to be the substrate under several unrelated domain
+applications rather than a single-purpose tool.
 
-The wider clause is deliberate and was added after the first record. The narrow definition —
-*the runtime that turns a model into an agent* — excludes targets that plainly belong here. Temper's
-own README states it is *"Not the runtime the agent runs in"*; RLM replaces the model call rather
-than running a loop around it; exo's own specification defines a harness as the **composite** of a
-trusted substrate and a swappable executor. "Harness" denotes several related things sharing a word.
-Rather than pick one and lose the others, each record declares which it is — see `kind` in §4.
+It is deliberately **not** a daily driver, though one of its apps may be. The distinction matters
+because it changes what may be changed casually: a harness with one user can rewrite itself freely,
+and a harness several projects depend on cannot.
 
-The lab has two outputs:
-
-1. **Understanding** — a comparative map of the harness ecosystem: architectures, primitives,
-   verification strategies, and the tradeoffs each design commits to.
-2. **Transferable technique** — the subset of that understanding that can be applied when building
-   a harness for a real domain.
-
-It is not a harness itself, and not a framework. It studies them.
-
-## 2. Goals and Non-Goals
+## 2. Goals and non-goals
 
 ### Goals
 
 | # | Goal | Success signal |
 |---|---|---|
-| G1 | Map the harness ecosystem | A record per harness on the target list, each sourced |
-| G2 | Extract cross-cutting technique | Concept documents that cite ≥3 harnesses each |
-| G3 | Make provenance structural | Every record carries `provenance`, `verified_at`, `lifecycle`; unsourced claims are visible as such |
-| G4 | Stay current | `lifecycle` surfaces withdrawn and version-changing projects rather than silently aging |
-| G5 | Feed the learning path | Concept documents map to named learning-track concepts |
+| G1 | Be a substrate, not a product | Two unrelated domain apps run on it without either forking it |
+| G2 | Prevention at the runtime layer | A class of broken state is unreachable, not merely recoverable |
+| G3 | Evolvability at the app layer | An agent can rewrite an app's behaviour at runtime without the runtime becoming unsound |
+| G4 | Cost as a design property | Prompt-cache reuse holds by construction rather than by discipline |
+| G5 | Hold no domain content | The scope boundary is structural — there is nothing here for private material to attach to |
 
-### Non-Goals
+### Non-goals
 
-- Building a harness. This is a study, not an implementation.
-- Ranking or recommending. Records state tradeoffs; they do not declare winners.
-- Comprehensiveness for its own sake. A shallow record on every project is worth less than a deep
-  one on the projects that teach something.
-- Any coverage of private or client work. See §6.
+- **Breadth of integrations.** `best-of-Agent-Harnesses` catalogues 161 projects. Competing on
+  surface area is not the plan.
+- **Being the agent loop for everyone.** A substrate that tries to own semantics stops being small
+  enough to trust. See §4.
+- **Domain content.** Not one row of it, in this repository, ever.
+- **Ranking or recommending other harnesses.** zygos states tradeoffs; neither repo declares winners.
 
-## 3. Architecture and Research Flow
+## 3. Repository topology
 
-The lab is a directory of markdown under version control. There is no application.
+```
+pavlos ─ the runtime. no domain content, ever.
+   │
+   ├── zygos      harness specifications — the research library, and the pilot app
+   └── (apps)     one repository per domain, each following its own domain's sensitivity
+```
 
-| Step | Stage | Description |
+The model is Temper → Katagami: a runtime, and a library built on it. Katagami is not Temper's only
+app; Crucible is another. That a runtime carries two unrelated domains is the evidence it is a
+runtime at all.
+
+**zygos is not privileged.** It is the first app, chosen as the pilot because it is the one where
+being wrong is cheapest. The pattern should be proved there before any dependent project is bet on
+it.
+
+## 4. The layering decision
+
+The design space is bracketed by two projects taking opposite positions:
+
+- **exo** — an agent that can rewrite every part of itself at runtime, including harness policy. It
+  does not prevent the system entering a broken state; it guarantees a path back out.
+- **Temper** — nothing deploys until a verification cascade has proved it sound. It does not offer a
+  way back out so much as refuse to go in.
+
+These are not competing answers to one question. They are answers to two questions that belong at
+different layers:
+
+| Layer | Position | Property | Changes |
+|---|---|---|---|
+| **Runtime** | Temper | Prevention — cannot enter a broken state | Rarely, deliberately, with proof |
+| **Apps** | exo | Recovery — always a way back out | Freely, at runtime, by agents |
+
+The argument for putting the boundary here is exo's own: the trusted layer must stay minimal
+precisely in order to maximise the space of behaviours that can evolve above it. A trusted layer that
+admits one semantic decision drags the rest in behind it and stops being small enough to trust.
+
+**Consequence to hold onto:** the runtime is the part that must not be casually self-modified. That
+is a reversal of the instinct that made exo interesting, and it is correct only because pavlos has
+dependents and exo does not.
+
+## 5. The invariant to build on
+
+Three projects, no shared authors, converge on the same move:
+
+| Project | The claim |
+|---|---|
+| exo | The agent's entire state is the version of its event log; rewind or fork from any point |
+| DeepSeek Harness | Every loop-built request is a pure function of the session log — plugins may not edit a request on its way out, and an invariant check recomputes each request and rejects one carrying an unlogged prefix |
+| Temper | The verified specification *is* the runtime execution artifact, which is what keeps proof and implementation aligned |
+
+**The log is the program.** Make that one invariant load-bearing and three things that look like
+separate subsystems fall out as consequences of it:
+
+- **Reproducibility** — any past state is reconstructable, so rewind and fork are free
+- **Cost** — an append-only prefix is a cacheable prefix, so provider cache reuse holds by
+  construction rather than by discipline
+- **Provability** — a request that is a pure function of a log is a request you can reason about
+
+That cheap runs and reproducible runs turn out to be the same property is the most useful thing the
+research has produced so far. It is also the least verified: it rests on three readings, and the
+synthesis is this project's, not the sources'.
+
+## 6. App archetypes
+
+Two shapes account for the intended apps, and they want different things from the runtime:
+
+| Archetype | Shape | Needs most |
 |---|---|---|
-| 1 | **Target** | A harness is added to the target list in `docs/research/README.md` with `status: not-started` |
-| 2 | **Acquire** | Primary sources read directly — repository README, docs, source, published write-ups. Not summaries of them |
-| 3 | **Record** | A research record is written against the template, every claim carrying provenance |
-| 4 | **Relate** | Findings that recur across harnesses are lifted into `docs/concepts/` |
-| 5 | **Decide** | Choices about the lab itself are recorded as ADRs in `docs/adrs/` |
-| 6 | **Refresh** | `lifecycle` and `verified_at` drive re-checks; withdrawn projects are marked, not deleted |
+| **Curated library** | A corpus of researched entries with enforced completeness, published for reading. zygos is one | Guards on presence and shape; publication states; provenance fields; a generated portable export |
+| **Decision support** | Judgement over a live, changing corpus, where an answer is acted on | Axis B machinery — source attribution, corroboration, contradiction detection — and an audit trail of why |
 
-```
-target list ──► primary sources ──► research record ──┬──► concept document
-                                                       │
-                                                       └──► ADR (lab decisions)
-```
+The first is well served by what Temper and Katagami already demonstrate. **The second is not served
+by anything in the field**, which is the standing finding: harnesses address Axis A and are silent on
+Axis B, usually without appearing aware of it.
 
-## 4. Record Format
+Instances of both live in separate repositories, some public and some private. None of them live
+here, and this document names none of them.
 
-Every research record carries YAML frontmatter:
+## 7. Open decisions
 
-```yaml
----
-name: temper
-title: "Temper"
-url: https://github.com/nerdsane/temper       # durable page
-artifact_url:                                  # specific file retrieved — pin to a commit SHA
-commit:                                        # the SHA everything in the record was read at
-language: Rust
-kind: <derived in the record, not before>      # provisional field — see below
-license: MIT / Apache-2.0
-status: pre-release                            # the project's own maturity
-lifecycle: current                             # current | version-changing | retired
-provenance: primary                            # primary | secondary | relayed
-verified_at: 2026-08-16
-axis: [A]                                      # A structural | B factual | both | neither
-primitives: [state-machine, guard, invariant, event-sourcing]
----
-```
-
-**`kind` is provisional**, adopted while writing the exo record and not yet ratified by an ADR — held
-until three filled records can be cited in one. It exists because the map is worthless if it compares
-things that are not comparable. Working values: `agent-harness` (runs the agent loop), `agent-substrate`
-(the thing an agent reaches into; does not run the loop), `inference-paradigm` (replaces the model call
-itself). Expect this list to grow before it is fixed.
-
-**Pin `artifact_url` to a commit SHA, never a branch ref.** §5 rule 2 exists because object URLs
-rotate; a `main` ref is worse than a rotating URL, because its content changes silently *and it still
-resolves*, so no link check can detect the drift.
-
-Body sections are fixed so records are comparable: **What it is · Problem it solves · Architecture ·
-Primitives · Verification strategy · Which axis · Tradeoffs · What to steal · What not to · Limits
-of this record.**
-
-The last section is mandatory and non-empty. A record that cannot state what it failed to check is
-not finished.
-
-## 5. Verification and Provenance
-
-Three orthogonal fields, none substitutable for another:
-
-| Field | Answers | Failure it catches |
+| # | Decision | State |
 |---|---|---|
-| `verified_at` | When did someone look? | Silent aging |
-| `lifecycle` | Does this still exist? | A project withdrawn since it was checked |
-| `provenance` | Are we repeating someone? | A relayed claim inheriting first-hand authority |
+| D1 | **Build on an existing verified runtime, fork an existing harness, or write from scratch** | **Open — deliberately deferred.** To be answered from filled specification Primitives and Boundaries tables in zygos, not from README impressions. Blocked on 4–5 specs |
+| D2 | Plugin-composable or opinionated | Open. Follows D1 |
+| D3 | Terminal, web, or both | Open, and less of a fork than it looks: DeepSeek Harness ships both off one core |
+| D4 | Sandbox model | Open. Follows D1 |
+| D5 | Whether the runtime enforces zygos's record schema, or only checks it | Open. zygos's own ADR-0001 draws the line — a guard can check presence and shape, never truth — which is the shape any answer here has to respect |
 
-**All three are author-asserted.** Nothing prevents writing `primary` on a link never opened. They
-make a claim explicit and reviewable, not true. The property gained is **contestability**, not
-correctness — a wrong `primary` can be caught by a reader, where an unstated assumption cannot be
-checked mechanically at all. This limit is stated rather than assumed away.
+**D1 is the one that matters.** The three options differ by roughly a year of work, and the
+information needed to choose between them is exactly what zygos is producing.
 
-**Rules:**
+## 8. Scope boundary
 
-1. Read the primary source. Do not cite a source you did not open.
-2. Prefer the durable page as `url` and the retrieved file as `artifact_url`. Object URLs rotate.
-3. If a figure is not load-bearing, omit it rather than sourcing it weakly.
-4. Where a claim cannot be verified, mark it — do not omit the source and keep the precision.
-5. Star counts, download counts and adoption figures are excluded by default. They age badly,
-   disagree across sources, and rarely change a conclusion.
-
-## 6. Boundaries
-
-This repository is public.
+This repository is public and holds no domain content.
 
 | Permitted | Excluded |
 |---|---|
-| Public open-source harnesses | Client or employer-internal work |
-| Published write-ups and documentation | Private repository contents of any kind |
-| Generalised technique | Internal paths, schema details, thresholds, corpus figures |
+| Runtime design and implementation | Any domain data, schema, or corpus |
+| Generalised technique from public sources | Client or employer-internal work of any kind |
 | The author's own conclusions | Verbatim text from private sources |
 
-**Entity-level redaction is insufficient.** Removing names and paths while keeping distinctive
-phrasing still reproduces confidential text. Where generalisation is needed, restate the finding in
-fresh words rather than editing the original down.
+The boundary is structural rather than a discipline: a runtime that carries no domain content has
+nothing for private material to attach to. Where generalisation is needed, restate the finding in
+fresh words — removing names and paths while keeping distinctive phrasing still reproduces
+confidential text.
 
-## 7. Initial Scope
+## 9. Summary
 
-Named targets, verified as existing on 2026-08-16 — see `docs/research/README.md` for the full list
-with status.
-
-| Harness | Why it is on the list |
-|---|---|
-| **pi** | Named by the owner |
-| **OpenClaw** | Self-hosted always-on personal agent runtime |
-| **exo** | Fully recursive self-editing agent + harness |
-| **DeepSeek Harness** | Plugin-composable architecture from a frontier lab |
-| **Temper** | Formal verification of agent-authored capabilities |
-| **RLM** | Recursive context decomposition as an alternative to tool-calling |
-| **best-of-Agent-Harnesses** | Discovery source, not a subject |
-
-## 8. Summary
-
-A markdown research lab, agent-maintained, on the harness layer of AI systems. Its distinguishing
-commitment is that **provenance is a required field rather than a convention**, on the argument that
-a knowledge base which cannot say where a claim came from will eventually be trusted for one it
-should not have been. Its scope boundary is enforced structurally by being public.
+A runtime for agents, in design, whose distinguishing commitment is that **prevention belongs at the
+substrate and evolvability belongs above it** — on the argument that a harness which can rewrite
+itself is safe exactly until something depends on it. Its build strategy is deliberately unanswered
+until the research library can answer it from primitives.

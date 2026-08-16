@@ -9,7 +9,13 @@ date: 2026-08-16
 
 ## Status
 
-Accepted.
+Accepted. **Superseded in scope, not in reasoning** — pavlos no longer writes research records; that
+practice moved to [zygos](https://github.com/neotherapper/zygos) along with the record format. This
+ADR is kept because it originates the discipline both repositories work under, and because zygos's
+own ADR-0001 — *a guard checks presence and shape, never truth* — is the direct continuation of the
+"known gap" section below.
+
+Rules 1, 3 and 4 in [`CLAUDE.md`](../../CLAUDE.md) carry the reasoning forward for design documents.
 
 ## Context
 
