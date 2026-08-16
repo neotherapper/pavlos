@@ -80,5 +80,17 @@ noting which is a standing question for every record here.
 
 ## Status
 
-Bootstrapped 2026-08-16. Target list assembled and verified; research records not yet written.
-See [`docs/research/README.md`](docs/research/README.md).
+Bootstrapped 2026-08-16. Target list assembled and verified.
+
+| Record | Kind | Axis | State |
+|---|---|---|---|
+| [**exo**](docs/research/harnesses/exo.md) | agent-harness | A, partial — *recoverability, not soundness* | done |
+| Temper | — | — | next |
+| RLM | — | — | queued |
+
+Unwritten rows are blank on purpose. `kind` and `axis` are derived from the sources *in* a record;
+filling them in ahead of one would publish a guess in the position where this repo publishes
+findings.
+
+Full target list, conventions in flight and open questions:
+[`docs/research/README.md`](docs/research/README.md).

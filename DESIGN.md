@@ -14,8 +14,16 @@
 ## 1. Overview
 
 pavlos is a research lab for **AI agent harnesses** — the runtime layer that turns a model into an
-agent. It produces structured, sourced research records rather than code, and is maintained
-primarily by AI agents working under the rules in this document.
+agent, together with the layers that layer depends on and the alternatives that replace it. It
+produces structured, sourced research records rather than code, and is maintained primarily by AI
+agents working under the rules in this document.
+
+The wider clause is deliberate and was added after the first record. The narrow definition —
+*the runtime that turns a model into an agent* — excludes targets that plainly belong here. Temper's
+own README states it is *"Not the runtime the agent runs in"*; RLM replaces the model call rather
+than running a loop around it; exo's own specification defines a harness as the **composite** of a
+trusted substrate and a swappable executor. "Harness" denotes several related things sharing a word.
+Rather than pick one and lose the others, each record declares which it is — see `kind` in §4.
 
 The lab has two outputs:
 
@@ -74,8 +82,11 @@ Every research record carries YAML frontmatter:
 name: temper
 title: "Temper"
 url: https://github.com/nerdsane/temper       # durable page
-artifact_url:                                  # specific file retrieved, if any
+artifact_url:                                  # specific file retrieved — pin to a commit SHA
+commit:                                        # the SHA everything in the record was read at
 language: Rust
+kind: <derived in the record, not before>      # provisional field — see below
+license: MIT / Apache-2.0
 status: pre-release                            # the project's own maturity
 lifecycle: current                             # current | version-changing | retired
 provenance: primary                            # primary | secondary | relayed
@@ -84,6 +95,16 @@ axis: [A]                                      # A structural | B factual | both
 primitives: [state-machine, guard, invariant, event-sourcing]
 ---
 ```
+
+**`kind` is provisional**, adopted while writing the exo record and not yet ratified by an ADR — held
+until three filled records can be cited in one. It exists because the map is worthless if it compares
+things that are not comparable. Working values: `agent-harness` (runs the agent loop), `agent-substrate`
+(the thing an agent reaches into; does not run the loop), `inference-paradigm` (replaces the model call
+itself). Expect this list to grow before it is fixed.
+
+**Pin `artifact_url` to a commit SHA, never a branch ref.** §5 rule 2 exists because object URLs
+rotate; a `main` ref is worse than a rotating URL, because its content changes silently *and it still
+resolves*, so no link check can detect the drift.
 
 Body sections are fixed so records are comparable: **What it is · Problem it solves · Architecture ·
 Primitives · Verification strategy · Which axis · Tradeoffs · What to steal · What not to · Limits

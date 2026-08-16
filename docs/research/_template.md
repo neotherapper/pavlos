@@ -2,8 +2,11 @@
 name: <slug>
 title: "<Display Name>"
 url: <durable project page>
-artifact_url: <specific file retrieved, if any>
+artifact_url: <specific file retrieved — pin to the commit SHA, never a branch ref>
+commit: <SHA everything in this record was read at>
 language: <language(s)>
+kind: <agent-harness | agent-substrate | inference-paradigm | ...>   # provisional field
+license: <SPDX-ish, as the project states it>
 status: <the project's own stated maturity>
 lifecycle: current            # current | version-changing | retired
 provenance: primary           # primary | secondary | relayed
@@ -11,6 +14,23 @@ verified_at: <YYYY-MM-DD>
 axis: []                      # A (structural) | B (factual) | both | neither
 primitives: []                # e.g. state-machine, plugin, sandbox, event-log, capability
 ---
+
+<!--
+Three field notes, all learned the hard way. Delete this block when filling the template.
+
+`commit` / `artifact_url` — a branch ref changes content silently AND still resolves, so no link
+check can detect the drift. Pin to a SHA. `git ls-remote https://github.com/<owner>/<repo> main`.
+
+`kind` — provisional, no ADR yet. It exists because "harness" names several different things:
+exo runs the agent loop; Temper's README states it is not the runtime the agent runs in; RLM
+replaces the model call rather than looping around it. A map that does not say which is comparing
+things that are not comparable. Expect the value list to grow before it is fixed.
+
+`axis` — derive it from the sources you read for THIS record. Never copy the guess from the target
+list. A hypothesis promoted into a field that reads as data is `relayed` wearing `primary`, which
+is the failure ADR-0001 exists to prevent.
+-->
+
 
 # <Title>
 
