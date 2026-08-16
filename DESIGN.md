@@ -68,16 +68,50 @@ The design space is bracketed by two projects taking opposite positions:
 
 - **exo** — an agent that can rewrite every part of itself at runtime, including harness policy. It
   does not prevent the system entering a broken state; it guarantees a path back out.
-- **Temper** — nothing deploys until a verification cascade has proved it sound. It does not offer a
-  way back out so much as refuse to go in.
+- **Temper** — a verification cascade proves a specification sound before it deploys.
 
-These are not competing answers to one question. They are answers to two questions that belong at
-different layers:
+The tempting reading is that Temper is exo's mirror image: refusing to go in rather than offering a
+way back out. **That reading is wrong, and reading the source rather than the summary is what
+corrects it.** Temper's hot-swap protocol (`docs/AGENT_GUIDE.md` §12) runs:
 
-| Layer | Position | Property | Changes |
+```
+1. Agent generates new TransitionTable from modified spec
+2. Verification cascade runs on new table
+3. Shadow test: compare old and new tables on test cases
+4. If shadow test passes: SwapController.swap(new_table)
+5. If production degrades: automatic rollback
+```
+
+Steps 2–3 are prevention. **Step 5 is recovery** — and it sits inside the most
+prevention-committed system in the field, at the specification layer rather than the infrastructure
+layer.
+
+### The principle that actually follows
+
+Step 5 exists because step 3 runs against *test cases*, and a test suite is finite. Proof covers the
+properties you thought to state; shadow testing covers the cases you thought to write.
+
+**Verification is necessarily finite, so a prevention layer needs a recovery backstop sized to its
+residual.** Prevention-only is not available at any layer. A design that claims it has either not
+looked for the residual or is not describing what it built.
+
+### Graduated, not binary
+
+Temper's three execution tiers are the better model — rigidity varies by *what* is changing, not by
+which layer owns it:
+
+| Tier | What changes | Redeploy? |
+|---|---|---|
+| **Compiled** | Full actor code | Yes |
+| **Interpretable** | Transition tables — data | No, hot-swap |
+| **Overlay** | Query plans, cache TTLs, placement | No, autonomous optimizer |
+
+So the layering pavlos commits to:
+
+| Layer | Primary | Backstop | Changes |
 |---|---|---|---|
-| **Runtime** | Temper | Prevention — cannot enter a broken state | Rarely, deliberately, with proof |
-| **Apps** | exo | Recovery — always a way back out | Freely, at runtime, by agents |
+| **Runtime** | Prevention | Automatic rollback on post-deploy degradation | Rarely, with proof |
+| **Apps** | Recovery | — | Freely, at runtime, by agents |
 
 The argument for putting the boundary here is exo's own: the trusted layer must stay minimal
 precisely in order to maximise the space of behaviours that can evolve above it. A trusted layer that
@@ -86,6 +120,13 @@ admits one semantic decision drags the rest in behind it and stops being small e
 **Consequence to hold onto:** the runtime is the part that must not be casually self-modified. That
 is a reversal of the instinct that made exo interesting, and it is correct only because pavlos has
 dependents and exo does not.
+
+**How this section got fixed, because the process is the point.** The first version of this document
+asserted the clean mirror-image split. It was caught by an independent fidelity review in zygos —
+one that re-fetches the pinned sources and checks whether non-quoted claims are *backwards*, not
+merely whether sections are present. A presence-checking guard would have passed the wrong version
+without complaint. That is zygos's ADR-0001 — *a guard checks presence and shape, never truth* —
+demonstrated on this document.
 
 ## 5. The invariant to build on
 
